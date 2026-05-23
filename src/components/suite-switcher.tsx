@@ -15,7 +15,7 @@ const DEFAULT_URLS: Record<SuiteAppId, string> = {
   finance: "https://smartfinance-pi.vercel.app",
   planning: "https://smart-planning-psi.vercel.app",
   property: "https://smartproperty-wheat.vercel.app",
-  events: "https://smartevents.vercel.app",
+  events: "https://smart-events-henna.vercel.app",
 };
 
 function urlFor(app: SuiteAppId): string {
