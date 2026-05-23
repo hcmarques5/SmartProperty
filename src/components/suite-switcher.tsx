@@ -1,37 +1,30 @@
 "use client";
 
 /**
- * Smart Suite top-level navigation between the four sibling apps:
- *   • SmartInvest    — portfolio tracker
- *   • SmartFinance   — household budget / transactions
- *   • SmartPlanning  — household calendar
- *   • SmartProperty  — PT real-estate ROI calculator
- *
- * URLs default to the production Vercel deployments but can be overridden
- * per-environment via NEXT_PUBLIC_URL_INVEST / _FINANCE / _PLANNING / _PROPERTY.
- *
- * The component is intentionally self-contained (no app-specific contexts)
- * so the same file can be dropped into all four repos verbatim.
+ * Smart Suite top-level navigation between the five sibling apps.
+ * Self-contained: no app-specific contexts so the file can be dropped
+ * into every sibling repo verbatim.
  */
 
-import { LineChart, Wallet, CalendarCheck2, Home } from "lucide-react";
+import { LineChart, Wallet, CalendarCheck2, Home, Ticket } from "lucide-react";
 
-export type SuiteAppId = "invest" | "finance" | "planning" | "property";
+export type SuiteAppId = "invest" | "finance" | "planning" | "property" | "events";
 
 const DEFAULT_URLS: Record<SuiteAppId, string> = {
   invest: "https://smart-invest-dun.vercel.app",
   finance: "https://smartfinance-pi.vercel.app",
   planning: "https://smart-planning-psi.vercel.app",
   property: "https://smartproperty-wheat.vercel.app",
+  events: "https://smartevents.vercel.app",
 };
 
 function urlFor(app: SuiteAppId): string {
-  // NEXT_PUBLIC_* env vars are inlined at build time and safe to read in the client.
   const env: Record<SuiteAppId, string | undefined> = {
     invest: process.env.NEXT_PUBLIC_URL_INVEST,
     finance: process.env.NEXT_PUBLIC_URL_FINANCE,
     planning: process.env.NEXT_PUBLIC_URL_PLANNING,
     property: process.env.NEXT_PUBLIC_URL_PROPERTY,
+    events: process.env.NEXT_PUBLIC_URL_EVENTS,
   };
   return (env[app] && env[app]!.trim()) || DEFAULT_URLS[app];
 }
@@ -41,6 +34,7 @@ const APPS: Array<{ id: SuiteAppId; label: string; Icon: typeof Wallet }> = [
   { id: "finance", label: "Finance", Icon: Wallet },
   { id: "planning", label: "Planning", Icon: CalendarCheck2 },
   { id: "property", label: "Property", Icon: Home },
+  { id: "events", label: "Events", Icon: Ticket },
 ];
 
 interface Props {
@@ -81,7 +75,6 @@ export function SuiteSwitcher({ current, variant = "compact" }: Props) {
     );
   }
 
-  // Compact: small icon row used in the mobile header.
   return (
     <div
       className="inline-flex items-center gap-1 rounded-lg border bg-background/60 p-1"
