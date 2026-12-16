@@ -3,9 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Calculator, Home, Languages, LogOut, Wallet } from "lucide-react";
+import { Calculator, Languages, LogOut, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SuiteSwitcher } from "@/components/suite-switcher";
+import { SuiteAppMenu } from "@/components/suite-switcher";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -37,17 +37,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="container mx-auto max-w-7xl px-4 py-6">
       <header className="mb-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-primary/15 p-3">
-              <Home className="h-6 w-6 text-primary" />
-            </div>
-            <div>
+          <div className="flex min-w-0 items-center gap-3">
+            <SuiteAppMenu current="property" tone="soft" size="lg" />
+            <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight gradient-text">{t("appTitle")}</h1>
               <p className="text-sm text-muted-foreground">{t("appTagline")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <SuiteSwitcher current="property" />
             <Button
               variant="outline"
               size="sm"
@@ -143,7 +140,7 @@ function UserMenu({
       </button>
       {open && (
         <div className="absolute right-0 mt-2 w-56 rounded-xl border bg-card shadow-lg p-2 z-20">
-          <div className="px-2 py-1.5 text-xs text-muted-foreground truncate">{email}</div>
+          <div className="px-2 py-1.5 text-xs text-muted-foreground break-all">{email}</div>
           <button
             type="button"
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-accent"

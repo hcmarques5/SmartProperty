@@ -1,12 +1,16 @@
 "use client";
 
 /**
- * Smart Suite top-level navigation between the five sibling apps.
- * Self-contained: no app-specific contexts so the file can be dropped
- * into every sibling repo verbatim.
+ * Smart Suite: switch between the five sibling apps from the current app's
+ * icon. Tapping the icon opens the list; tapping the current app, the icon
+ * again, anywhere outside or Escape just closes it (no reload).
+ * Self-contained: no app-specific contexts so the file can be dropped into
+ * every sibling repo verbatim.
  */
 
-import { LineChart, Wallet, CalendarCheck2, Home, Ticket } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, LineChart, Wallet, CalendarCheck2, Home, Ticket } from "lucide-react";
 
 export type SuiteAppId = "invest" | "finance" | "planning" | "property" | "events";
 
@@ -30,89 +34,149 @@ function urlFor(app: SuiteAppId): string {
 }
 
 const APPS: Array<{ id: SuiteAppId; label: string; Icon: typeof Wallet }> = [
-  { id: "invest", label: "Invest", Icon: LineChart },
-  { id: "finance", label: "Finance", Icon: Wallet },
-  { id: "planning", label: "Planning", Icon: CalendarCheck2 },
-  { id: "property", label: "Property", Icon: Home },
-  { id: "events", label: "Events", Icon: Ticket },
+  { id: "invest", label: "Smart Invest", Icon: LineChart },
+  { id: "finance", label: "Smart Finance", Icon: Wallet },
+  { id: "planning", label: "Smart Planning", Icon: CalendarCheck2 },
+  { id: "property", label: "Smart Property", Icon: Home },
+  { id: "events", label: "Smart Events", Icon: Ticket },
 ];
+
+const MENU_WIDTH = 240;
 
 interface Props {
   current: SuiteAppId;
-  variant?: "compact" | "full";
+  /** solid: filled tile (default). soft: tinted tile, e.g. SmartProperty's header. */
+  tone?: "solid" | "soft";
+  /** md: 36 px (default). lg: 48 px. */
+  size?: "md" | "lg";
+  className?: string;
 }
 
-export function SuiteSwitcher({ current, variant = "compact" }: Props) {
-  if (variant === "full") {
-    return (
-      <div className="flex flex-col gap-1">
-        <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Smart Suite
-        </div>
-        {APPS.map(({ id, label, Icon }) => {
-          const isActive = id === current;
-          const className =
-            "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors " +
-            (isActive
-              ? "bg-primary/15 text-primary cursor-default"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground");
-          if (isActive) {
-            return (
-              <span key={id} className={className} aria-current="page">
-                <Icon className="h-4 w-4" />
-                {label}
-              </span>
-            );
-          }
-          return (
-            <a key={id} href={urlFor(id)} className={className}>
-              <Icon className="h-4 w-4" />
-              {label}
-            </a>
-          );
-        })}
-      </div>
-    );
-  }
+const TILE = {
+  solid: "bg-primary text-primary-foreground shadow",
+  soft: "bg-primary/15 text-primary",
+} as const;
+const SIZE = {
+  md: { box: "h-9 w-9 rounded-xl", icon: "h-5 w-5" },
+  lg: { box: "h-12 w-12 rounded-2xl", icon: "h-6 w-6" },
+} as const;
+
+/** The current app's icon; tap it to open the list of Smart Suite apps. */
+export function SuiteAppMenu({ current, tone = "solid", size = "md", className }: Props) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const app = APPS.find((a) => a.id === current) ?? APPS[0];
+  const CurrentIcon = app.Icon;
+
+  const close = useCallback((focusButton = false) => {
+    setOpen(false);
+    if (focusButton) buttonRef.current?.focus();
+  }, []);
+
+  // Place the list under the icon (the list lives in <body>, so a blurred or
+  // sticky header can't clip it or hide it behind other content).
+  const place = useCallback(() => {
+    const r = buttonRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - MENU_WIDTH - 8));
+    setPos({ top: r.bottom + 8, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close(true);
+    };
+    // Follow the icon if the screen changes (rotation, address bar, scrolling).
+    const onViewportChange = () => place();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("scroll", onViewportChange, true);
+    menuRef.current?.querySelector<HTMLElement>("[data-current]")?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("scroll", onViewportChange, true);
+    };
+  }, [open, close, place]);
 
   return (
-    <div
-      className="inline-flex items-center gap-1 rounded-lg border bg-background/60 p-1"
-      role="group"
-      aria-label="Smart Suite"
-    >
-      {APPS.map(({ id, label, Icon }) => {
-        const isActive = id === current;
-        const className =
-          "h-8 w-8 grid place-items-center rounded-md transition-colors " +
-          (isActive
-            ? "bg-primary text-primary-foreground cursor-default"
-            : "text-muted-foreground hover:bg-accent hover:text-foreground");
-        if (isActive) {
-          return (
-            <span
-              key={id}
-              className={className}
-              aria-current="page"
-              aria-label={label}
-              title={label}
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-          );
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${app.label} · Smart Suite`}
+        title="Smart Suite"
+        className={
+          `relative grid shrink-0 place-items-center transition-transform active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${SIZE[size].box} ${TILE[tone]} ` +
+          (className ?? "")
         }
-        return (
-          <a
-            key={id}
-            href={urlFor(id)}
-            className={className}
-            aria-label={label}
-            title={label}
-          >
-            <Icon className="h-4 w-4" />
-          </a>
-        );
-      })}
-    </div>
+      >
+        <CurrentIcon className={SIZE[size].icon} />
+        <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm">
+          <ChevronDown className={"h-3 w-3 transition-transform " + (open ? "rotate-180" : "")} />
+        </span>
+      </button>
+
+      {open &&
+        pos &&
+        createPortal(
+          <>
+            {/* Catches the tap outside so it only closes the list. */}
+            <div className="fixed inset-0 z-[60]" aria-hidden onClick={() => close()} />
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label="Smart Suite"
+              style={{ top: pos.top, left: pos.left, width: MENU_WIDTH }}
+              className="fixed z-[61] rounded-xl border bg-card p-1 text-card-foreground shadow-xl animate-in fade-in-0 zoom-in-95 slide-in-from-top-2"
+            >
+              <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Smart Suite
+              </div>
+              {APPS.map(({ id, label, Icon }) => {
+                const isCurrent = id === current;
+                const rowClass =
+                  "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium outline-none transition-colors focus-visible:bg-accent " +
+                  (isCurrent ? "bg-primary/15 text-primary" : "hover:bg-accent");
+                const content = (
+                  <>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="min-w-0 flex-1 break-words">{label}</span>
+                    {isCurrent && <Check className="h-4 w-4 shrink-0" />}
+                  </>
+                );
+                return isCurrent ? (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    data-current
+                    aria-current="page"
+                    className={rowClass}
+                    onClick={() => close(true)}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <a key={id} role="menuitem" href={urlFor(id)} className={rowClass}>
+                    {content}
+                  </a>
+                );
+              })}
+            </div>
+          </>,
+          document.body,
+        )}
+    </>
   );
 }
